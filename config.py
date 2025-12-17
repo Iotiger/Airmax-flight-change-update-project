@@ -76,6 +76,6 @@ _DEFAULT_BOT_TOKEN = (
     "xoxb-9689348086786-10144819553378-7N9yzugbFkVuDXgZXxedUZQ1"
 )
 SLACK_BOT_TOKEN = os.getenv("SLACK_BOT_TOKEN", _DEFAULT_BOT_TOKEN)
-SLACK_CHANNEL = os.getenv("SLACK_CHANNEL", "# flight-change-detection")  # Channel ID or name (e.g., #general)
+SLACK_CHANNEL = os.getenv("SLACK_CHANNEL", "C0A533D3F8Q")  # Channel ID or name (e.g., #general)
 SLACK_ENABLED = os.getenv("SLACK_ENABLED", "true").lower() == "true"
 
