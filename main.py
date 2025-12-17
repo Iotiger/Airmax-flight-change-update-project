@@ -6,6 +6,7 @@ from src.database.db_manager import DatabaseManager
 from src.api.airmax_client import AirmaxClient
 from src.services.flight_fetcher import FlightFetcher
 from src.services.change_detector import ChangeDetector
+from src.services.csv_reporter import CSVReporter
 from src.scheduler.flight_scheduler import FlightScheduler
 from src.utils.logger import setup_logger
 import config
@@ -21,6 +22,7 @@ class FlightTracker:
         self.api_client = AirmaxClient()
         self.flight_fetcher = FlightFetcher(self.api_client)
         self.change_detector = ChangeDetector(self.db_manager)
+        self.csv_reporter = CSVReporter(db_manager=self.db_manager)
     
     def run_tracking_cycle(self):
         """Run a single cycle of flight tracking"""
@@ -37,6 +39,9 @@ class FlightTracker:
             'total_weight_alerts': 0,
             'total_changes': 0
         }
+        
+        # Store all changes by route for CSV reporting
+        all_changes_by_route = {}
         
         # Fetch flights for all routes
         all_flights = self.flight_fetcher.fetch_all_routes()
@@ -62,6 +67,10 @@ class FlightTracker:
             total_summary['total_cancelled_flights'] += change_summary['cancelled_flights']
             total_summary['total_weight_alerts'] += change_summary['weight_alerts']
             total_summary['total_changes'] += change_summary['total_changes']
+            
+            # Store changes by route for CSV reporting
+            if change_summary['changes']:
+                all_changes_by_route[(origin, destination)] = change_summary['changes']
             
             # Print route summary
             if change_summary['total_changes'] > 0:
@@ -130,6 +139,19 @@ class FlightTracker:
         logger.info(f"Weight alerts: {total_summary['total_weight_alerts']}")
         logger.info(f"Total changes: {total_summary['total_changes']}")
         logger.info("=" * 80 + "\n")
+        
+        # Generate CSV report if there are any changes
+        if all_changes_by_route:
+            try:
+                csv_file = self.csv_reporter.generate_report(
+                    all_changes_by_route,
+                    total_summary
+                )
+                logger.info(f"CSV report saved: {csv_file}")
+            except Exception as e:
+                logger.error(f"Failed to generate CSV report: {str(e)}")
+        else:
+            logger.info("No changes detected - CSV report not generated")
     
     def run_scheduled(self):
         """Run tracker with scheduler"""
