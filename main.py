@@ -7,6 +7,7 @@ from src.api.airmax_client import AirmaxClient
 from src.services.flight_fetcher import FlightFetcher
 from src.services.change_detector import ChangeDetector
 from src.services.csv_reporter import CSVReporter
+from src.services.slack_uploader import SlackUploader
 from src.scheduler.flight_scheduler import FlightScheduler
 from src.utils.logger import setup_logger
 import config
@@ -23,6 +24,7 @@ class FlightTracker:
         self.flight_fetcher = FlightFetcher(self.api_client)
         self.change_detector = ChangeDetector(self.db_manager)
         self.csv_reporter = CSVReporter(db_manager=self.db_manager)
+        self.slack_uploader = SlackUploader() if config.SLACK_ENABLED else None
     
     def run_tracking_cycle(self):
         """Run a single cycle of flight tracking"""
@@ -148,6 +150,16 @@ class FlightTracker:
                     total_summary
                 )
                 logger.info(f"CSV report saved: {csv_file}")
+                
+                # Upload to Slack if enabled
+                if self.slack_uploader:
+                    try:
+                        self.slack_uploader.upload_csv_file(
+                            csv_file,
+                            total_summary
+                        )
+                    except Exception as e:
+                        logger.error(f"Failed to upload CSV to Slack: {str(e)}")
             except Exception as e:
                 logger.error(f"Failed to generate CSV report: {str(e)}")
         else:

@@ -67,3 +67,11 @@ ROUTES: List[Tuple[str, str]] = [
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
 LOG_FILE = os.getenv("LOG_FILE", "airmax_tracker.log")
 
+# Slack Configuration
+_DEFAULT_SLACK_WEBHOOK = (
+    "https://hooks.slack.com/services/T09L9A82JP4/"
+    "B0A3TB8BWHM/gIlGdkecEGZofcWP93jZKAlV"
+)
+SLACK_WEBHOOK_URL = os.getenv("SLACK_WEBHOOK_URL", _DEFAULT_SLACK_WEBHOOK)
+SLACK_ENABLED = os.getenv("SLACK_ENABLED", "true").lower() == "true"
+
