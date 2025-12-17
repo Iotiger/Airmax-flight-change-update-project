@@ -187,14 +187,22 @@ class ChangeDetector:
                 # Flight exists - check for changes and always update to keep all data current
                 changes = self.detect_changes(new_flight, existing_flight)
                 
+                # Separate field changes from weight alerts
+                # Weight alerts should be logged but not count as "updated flights"
+                field_changes = [
+                    c for c in changes
+                    if c.change_type != 'weight_alert'
+                ]
+                
                 # Always update flight in database to keep all fields current
                 # (including non-tracked fields like seats, weight, arrival time, etc.)
                 if self.db_manager.update_flight(new_flight):
-                    if changes:
-                        # Only count as "updated" if there were tracked changes
+                    # Only count as "updated" if there were actual field changes
+                    # (not just weight alerts)
+                    if field_changes:
                         updated_flight_count += 1
                 
-                # Add detected changes to list
+                # Add detected changes to list (including weight alerts for logging)
                 if changes:
                     all_changes.extend(changes)
         
