@@ -27,7 +27,7 @@ class AirmaxClient:
         # Set API key in headers
         if self.api_key:
             self.session.headers.update({
-                'X-API-Key': self.api_key
+                'ApiKey': self.api_key
             })
     
     def get_one_way_flights(
