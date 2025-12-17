@@ -53,7 +53,15 @@ class ChangeDetector:
                 flight_date=new_flight.flight_date
             )
             changes.append(change)
-            logger.info(f"New flight detected: {new_flight.flight_identifier}")
+            logger.info(
+                f"NEW FLIGHT DETECTED - "
+                f"ID: {new_flight.flight_identifier}, "
+                f"Flight: {new_flight.flight_number}, "
+                f"Route: {new_flight.origin} -> {new_flight.destination}, "
+                f"Date: {new_flight.flight_date.strftime('%Y-%m-%d')}, "
+                f"Departure: {new_flight.departure_at}, "
+                f"Tail: {new_flight.tail_number}"
+            )
         else:
             # Check for field changes
             for field in self.tracked_fields:
@@ -70,13 +78,19 @@ class ChangeDetector:
                         flight_date=new_flight.flight_date
                     )
                     changes.append(change)
-                    logger.info(
-                        f"Field change detected for {new_flight.flight_identifier}: "
-                        f"{field} changed from '{old_val}' to '{new_val}'"
+                    logger.warning(
+                        f"FIELD CHANGE DETECTED - "
+                        f"ID: {new_flight.flight_identifier}, "
+                        f"Flight: {new_flight.flight_number}, "
+                        f"Route: {new_flight.origin} -> {new_flight.destination}, "
+                        f"Date: {new_flight.flight_date.strftime('%Y-%m-%d')}, "
+                        f"Field: {field.upper()}, "
+                        f"Old Value: '{old_val}' -> New Value: '{new_val}'"
                     )
             
             # Check for weight threshold alert
             weight_diff = new_flight.max_weight - new_flight.current_booked_weight
+            old_weight_diff = existing_flight.max_weight - existing_flight.current_booked_weight
             if weight_diff < config.WEIGHT_THRESHOLD:
                 change = FlightChange(
                     flight_identifier=new_flight.flight_identifier,
@@ -88,8 +102,15 @@ class ChangeDetector:
                 )
                 changes.append(change)
                 logger.warning(
-                    f"Weight alert for {new_flight.flight_identifier}: "
-                    f"BookedWeight ({new_flight.current_booked_weight}) is within {config.WEIGHT_THRESHOLD} of MaxWeight ({new_flight.max_weight})"
+                    f"WEIGHT ALERT - "
+                    f"ID: {new_flight.flight_identifier}, "
+                    f"Flight: {new_flight.flight_number}, "
+                    f"Route: {new_flight.origin} -> {new_flight.destination}, "
+                    f"Date: {new_flight.flight_date.strftime('%Y-%m-%d')}, "
+                    f"MaxWeight: {new_flight.max_weight} lbs, "
+                    f"BookedWeight: {new_flight.current_booked_weight} lbs, "
+                    f"Available: {weight_diff} lbs (Threshold: {config.WEIGHT_THRESHOLD} lbs), "
+                    f"Previous Available: {old_weight_diff} lbs"
                 )
         
         return changes
@@ -115,6 +136,11 @@ class ChangeDetector:
         cancelled = set(existing_flight_identifiers) - set(new_flight_identifiers)
         
         for flight_id in cancelled:
+            # Try to get flight details from database for better logging
+            cancelled_flight = self.db_manager.get_flight_by_identifier(
+                flight_id, flight_date
+            )
+            
             change = FlightChange(
                 flight_identifier=flight_id,
                 change_type='cancelled',
@@ -124,7 +150,23 @@ class ChangeDetector:
                 flight_date=flight_date
             )
             changes.append(change)
-            logger.warning(f"Flight cancelled: {flight_id}")
+            
+            if cancelled_flight:
+                logger.error(
+                    f"FLIGHT CANCELLED - "
+                    f"ID: {flight_id}, "
+                    f"Flight: {cancelled_flight.flight_number}, "
+                    f"Route: {cancelled_flight.origin} -> {cancelled_flight.destination}, "
+                    f"Date: {flight_date.strftime('%Y-%m-%d')}, "
+                    f"Departure: {cancelled_flight.departure_at}, "
+                    f"Tail: {cancelled_flight.tail_number}"
+                )
+            else:
+                logger.error(
+                    f"FLIGHT CANCELLED - "
+                    f"ID: {flight_id}, "
+                    f"Date: {flight_date.strftime('%Y-%m-%d')}"
+                )
             
             # Delete cancelled flight from database
             self.db_manager.delete_flight(flight_id, flight_date)

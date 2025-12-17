@@ -65,19 +65,56 @@ class FlightTracker:
             
             # Print route summary
             if change_summary['total_changes'] > 0:
-                logger.info(f"  Changes detected for {origin} -> {destination}:")
-                logger.info(f"    - New flights: {change_summary['new_flights']}")
-                logger.info(f"    - Updated flights: {change_summary['updated_flights']}")
-                logger.info(f"    - Cancelled flights: {change_summary['cancelled_flights']}")
-                logger.info(f"    - Weight alerts: {change_summary['weight_alerts']}")
+                logger.info("")
+                logger.info(f"  {'='*76}")
+                logger.info(f"  ROUTE: {origin} -> {destination}")
+                logger.info(f"  {'='*76}")
+                logger.info(f"    Summary:")
+                logger.info(f"      - New flights: {change_summary['new_flights']}")
+                logger.info(f"      - Updated flights: {change_summary['updated_flights']}")
+                logger.info(f"      - Cancelled flights: {change_summary['cancelled_flights']}")
+                logger.info(f"      - Weight alerts: {change_summary['weight_alerts']}")
+                logger.info(f"      - Total changes: {change_summary['total_changes']}")
+                logger.info("")
                 
-                # Print detailed changes
-                for change in change_summary['changes']:
-                    logger.info(f"    CHANGE: {change.change_type} - {change.field_name}")
-                    if change.old_value:
-                        logger.info(f"      Old: {change.old_value}")
-                    if change.new_value:
-                        logger.info(f"      New: {change.new_value}")
+                # Group changes by type for better readability
+                new_flights = [c for c in change_summary['changes'] if c.change_type == 'new_flight']
+                field_changes = [c for c in change_summary['changes'] if c.change_type == 'field_change']
+                weight_alerts = [c for c in change_summary['changes'] if c.change_type == 'weight_alert']
+                cancelled = [c for c in change_summary['changes'] if c.change_type == 'cancelled']
+                
+                # Print detailed changes by category
+                if new_flights:
+                    logger.info(f"    NEW FLIGHTS ({len(new_flights)}):")
+                    for change in new_flights:
+                        logger.info(f"      • Flight ID: {change.flight_identifier}")
+                        logger.info(f"        Details: {change.new_value}")
+                        logger.info(f"        Date: {change.flight_date.strftime('%Y-%m-%d %H:%M:%S')}")
+                
+                if field_changes:
+                    logger.info(f"    FIELD CHANGES ({len(field_changes)}):")
+                    for change in field_changes:
+                        logger.info(f"      • Flight ID: {change.flight_identifier}")
+                        logger.info(f"        Field: {change.field_name.upper()}")
+                        logger.info(f"        Old: {change.old_value}")
+                        logger.info(f"        New: {change.new_value}")
+                        logger.info(f"        Date: {change.flight_date.strftime('%Y-%m-%d %H:%M:%S')}")
+                
+                if weight_alerts:
+                    logger.info(f"    WEIGHT ALERTS ({len(weight_alerts)}):")
+                    for change in weight_alerts:
+                        logger.info(f"      • Flight ID: {change.flight_identifier}")
+                        logger.info(f"        {change.new_value}")
+                        logger.info(f"        Date: {change.flight_date.strftime('%Y-%m-%d %H:%M:%S')}")
+                
+                if cancelled:
+                    logger.info(f"    CANCELLED FLIGHTS ({len(cancelled)}):")
+                    for change in cancelled:
+                        logger.info(f"      • Flight ID: {change.flight_identifier}")
+                        logger.info(f"        Status: {change.old_value} -> {change.new_value}")
+                        logger.info(f"        Date: {change.flight_date.strftime('%Y-%m-%d %H:%M:%S')}")
+                
+                logger.info(f"  {'='*76}")
             else:
                 logger.info(f"  No changes detected for {origin} -> {destination}")
         
