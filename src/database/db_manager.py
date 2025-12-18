@@ -266,7 +266,7 @@ class DatabaseManager:
             with self.conn.cursor(cursor_factory=RealDictCursor) as cur:
                 cur.execute("""
                     SELECT * FROM flights
-                    WHERE flight_date >= %s AND flight_date <= %s
+                    
                     ORDER BY flight_date, flight_identifier
                 """, (start_date, end_date))
                 
