@@ -247,34 +247,17 @@ class DatabaseManager:
             self.conn.rollback()
             return False
     
-    def get_all_flights_for_date_range(
-        self,
-        start_date: datetime,
-        end_date: datetime
+    def get_all_flights(
+        self
     ) -> List[Flight]:
-        """
-        Get all flights for a date range
-        
-        Args:
-            start_date: Start date
-            end_date: End date
-            
-        Returns:
-            List of Flight objects
-        """
+        """Get all flights from database"""
         try:
             with self.conn.cursor(cursor_factory=RealDictCursor) as cur:
-                cur.execute("""
-                    SELECT * FROM flights
-                    
-                    ORDER BY flight_date, flight_identifier
-                """, (start_date, end_date))
-                
-                rows = cur.fetchall()
-                return [self._row_to_flight(dict(row)) for row in rows]
+                cur.execute("SELECT * FROM flights ORDER BY flight_date, flight_identifier")
+                return [self._row_to_flight(dict(row)) for row in cur.fetchall()]
         except psycopg2.Error as e:
             logger.error(f"Failed to get flights: {str(e)}")
-            return []
+            return []    
     
     def _row_to_flight(self, row: dict) -> Flight:
         """Convert database row to Flight object"""

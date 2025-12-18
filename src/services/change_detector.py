@@ -167,9 +167,7 @@ class ChangeDetector:
         )
         logger.info("=" * 80)
         
-        all_existing_flights = self.db_manager.get_all_flights_for_date_range(
-            min_date, max_date
-        )
+        all_existing_flights = self.db_manager.get_all_flights()
         
         # Create dictionary of existing flights by flight_identifier only
         # (origin and destination are changeable fields, not used for identification)
