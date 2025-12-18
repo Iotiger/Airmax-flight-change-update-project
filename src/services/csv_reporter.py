@@ -29,14 +29,14 @@ class CSVReporter:
     
     def generate_report(
         self,
-        changes_by_route: Dict[tuple, List[FlightChange]],
+        all_changes: List[FlightChange],
         summary: Dict
     ) -> str:
         """
         Generate CSV report for all changes
         
         Args:
-            changes_by_route: Dictionary mapping (origin, destination) to list of changes
+            all_changes: List of all FlightChange objects
             summary: Summary statistics dictionary
             
         Returns:
@@ -74,19 +74,23 @@ class CSVReporter:
                 ])
                 
                 # Write changes
-                for (origin, destination), changes in changes_by_route.items():
-                    for change in changes:
-                        # Get additional flight details from database if available
-                        flight_date_str = change.flight_date.strftime('%Y-%m-%d %H:%M:%S')
-                        detected_at_str = change.detected_at.strftime('%Y-%m-%d %H:%M:%S')
-                        
-                        # Try to get flight details from database
-                        flight = None
-                        if self.db_manager:
-                            flight = self.db_manager.get_flight_by_identifier(
-                                change.flight_identifier,
-                                change.flight_date
-                            )
+                for change in all_changes:
+                    # Get additional flight details from database if available
+                    flight_date_str = change.flight_date.strftime('%Y-%m-%d %H:%M:%S')
+                    detected_at_str = change.detected_at.strftime('%Y-%m-%d %H:%M:%S')
+                    
+                    # Try to get flight details from database (including route info)
+                    flight = None
+                    origin = ''
+                    destination = ''
+                    if self.db_manager:
+                        flight = self.db_manager.get_flight_by_identifier(
+                            change.flight_identifier,
+                            change.flight_date
+                        )
+                        if flight:
+                            origin = flight.origin
+                            destination = flight.destination
                         
                         # Extract flight details
                         flight_number = flight.flight_number if flight else self._extract_flight_number(change)

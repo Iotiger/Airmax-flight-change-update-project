@@ -153,7 +153,7 @@ class ChangeDetector:
                 'updated_flights': 0,
                 'cancelled_flights': 0,
                 'weight_alerts': 0,
-                'changes_by_route': {}
+                'all_changes': []
             }
         
         # Step 2: Get all flights from database
@@ -185,7 +185,7 @@ class ChangeDetector:
         logger.info("Step 3: Detecting changes (identify by flight_identifier only)")
         logger.info("=" * 80)
         
-        all_changes_by_route = {}
+        all_changes = []
         flights_to_insert = []
         flights_to_update = []
         flights_to_delete = []
@@ -202,15 +202,10 @@ class ChangeDetector:
         for api_flight in all_api_flights_list:
             existing_flight = existing_flights_dict.get(api_flight.flight_identifier)
             
-            # Get route for this flight (for organizing changes by route)
-            route_key = (api_flight.origin, api_flight.destination)
-            if route_key not in all_changes_by_route:
-                all_changes_by_route[route_key] = []
-            
             if existing_flight is None:
                 # New flight
                 changes = self.detect_changes(api_flight, None)
-                all_changes_by_route[route_key].extend(changes)
+                all_changes.extend(changes)
                 flights_to_insert.append(api_flight)
                 if changes:
                     new_flight_count += 1
@@ -219,7 +214,7 @@ class ChangeDetector:
                 changes = self.detect_changes(api_flight, existing_flight)
                 
                 if changes:
-                    all_changes_by_route[route_key].extend(changes)
+                    all_changes.extend(changes)
                     
                     # Count field changes (not weight alerts)
                     field_changes = [
@@ -249,10 +244,6 @@ class ChangeDetector:
         
         for cancelled_id in cancelled_identifiers:
             cancelled_flight = existing_flights_dict[cancelled_id]
-            route_key = (cancelled_flight.origin, cancelled_flight.destination)
-            
-            if route_key not in all_changes_by_route:
-                all_changes_by_route[route_key] = []
             
             change = FlightChange(
                 flight_identifier=cancelled_id,
@@ -262,7 +253,7 @@ class ChangeDetector:
                 new_value='cancelled',
                 flight_date=cancelled_flight.flight_date
             )
-            all_changes_by_route[route_key].append(change)
+            all_changes.append(change)
             flights_to_delete.append((cancelled_id, cancelled_flight))
             cancelled_flight_count += 1
             
@@ -296,14 +287,12 @@ class ChangeDetector:
         for cancelled_id, cancelled_flight in flights_to_delete:
             self.db_manager.delete_flight(cancelled_id, cancelled_flight.flight_date)
         
-        total_changes = sum(len(changes) for changes in all_changes_by_route.values())
-        
         return {
-            'total_changes': total_changes,
+            'total_changes': len(all_changes),
             'new_flights': new_flight_count,
             'updated_flights': updated_flight_count,
             'cancelled_flights': cancelled_flight_count,
             'weight_alerts': weight_alert_count,
-            'changes_by_route': all_changes_by_route
+            'all_changes': all_changes
         }
 

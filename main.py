@@ -42,66 +42,7 @@ class FlightTracker:
         # Process all flights together (not route by route)
         change_summary = self.change_detector.process_all_flights(all_flights)
         
-        all_changes_by_route = change_summary['changes_by_route']
-        
-        # Print route summaries
-        logger.info("\n" + "=" * 80)
-        logger.info("CHANGE SUMMARY BY ROUTE")
-        logger.info("=" * 80)
-        
-        for (origin, destination), route_changes in sorted(all_changes_by_route.items()):
-            if route_changes:
-                logger.info("")
-                logger.info(f"  {'='*76}")
-                logger.info(f"  ROUTE: {origin} -> {destination}")
-                logger.info(f"  {'='*76}")
-                
-                # Count changes by type
-                new_flights = [c for c in route_changes if c.change_type == 'new_flight']
-                field_changes = [c for c in route_changes if c.change_type == 'field_change']
-                weight_alerts = [c for c in route_changes if c.change_type == 'weight_alert']
-                cancelled = [c for c in route_changes if c.change_type == 'cancelled']
-                
-                logger.info(f"    Summary:")
-                logger.info(f"      - New flights: {len(new_flights)}")
-                logger.info(f"      - Field changes: {len(field_changes)}")
-                logger.info(f"      - Weight alerts: {len(weight_alerts)}")
-                logger.info(f"      - Cancelled flights: {len(cancelled)}")
-                logger.info(f"      - Total changes: {len(route_changes)}")
-                logger.info("")
-                
-                # Print detailed changes by category
-                if new_flights:
-                    logger.info(f"    NEW FLIGHTS ({len(new_flights)}):")
-                    for change in new_flights:
-                        logger.info(f"      • Flight ID: {change.flight_identifier}")
-                        logger.info(f"        Details: {change.new_value}")
-                        logger.info(f"        Date: {change.flight_date.strftime('%Y-%m-%d %H:%M:%S')}")
-                
-                if field_changes:
-                    logger.info(f"    FIELD CHANGES ({len(field_changes)}):")
-                    for change in field_changes:
-                        logger.info(f"      • Flight ID: {change.flight_identifier}")
-                        logger.info(f"        Field: {change.field_name.upper()}")
-                        logger.info(f"        Old: {change.old_value}")
-                        logger.info(f"        New: {change.new_value}")
-                        logger.info(f"        Date: {change.flight_date.strftime('%Y-%m-%d %H:%M:%S')}")
-                
-                if weight_alerts:
-                    logger.info(f"    WEIGHT ALERTS ({len(weight_alerts)}):")
-                    for change in weight_alerts:
-                        logger.info(f"      • Flight ID: {change.flight_identifier}")
-                        logger.info(f"        {change.new_value}")
-                        logger.info(f"        Date: {change.flight_date.strftime('%Y-%m-%d %H:%M:%S')}")
-                
-                if cancelled:
-                    logger.info(f"    CANCELLED FLIGHTS ({len(cancelled)}):")
-                    for change in cancelled:
-                        logger.info(f"      • Flight ID: {change.flight_identifier}")
-                        logger.info(f"        Status: {change.old_value} -> {change.new_value}")
-                        logger.info(f"        Date: {change.flight_date.strftime('%Y-%m-%d %H:%M:%S')}")
-                
-                logger.info(f"  {'='*76}")
+        all_changes = change_summary['all_changes']
         
         # Build total summary
         total_summary = {
@@ -128,10 +69,10 @@ class FlightTracker:
         logger.info("=" * 80 + "\n")
         
         # Generate CSV report if there are any changes
-        if all_changes_by_route:
+        if all_changes:
             try:
                 csv_file = self.csv_reporter.generate_report(
-                    all_changes_by_route,
+                    all_changes,
                     total_summary
                 )
                 logger.info(f"CSV report saved: {csv_file}")
