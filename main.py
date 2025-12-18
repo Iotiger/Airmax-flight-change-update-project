@@ -24,12 +24,7 @@ class FlightTracker:
         self.flight_fetcher = FlightFetcher(self.api_client)
         self.change_detector = ChangeDetector(self.db_manager)
         self.csv_reporter = CSVReporter(db_manager=self.db_manager)
-        self.slack_uploader = (
-            SlackUploader(
-                bot_token=config.SLACK_BOT_TOKEN,
-                channel=config.SLACK_CHANNEL
-            ) if config.SLACK_ENABLED else None
-        )
+        self.slack_uploader = SlackUploader() if config.SLACK_ENABLED else None
     
     def run_tracking_cycle(self):
         """Run a single cycle of flight tracking"""
