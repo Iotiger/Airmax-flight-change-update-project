@@ -117,8 +117,8 @@ class DatabaseManager:
             with self.conn.cursor(cursor_factory=RealDictCursor) as cur:
                 cur.execute("""
                     SELECT * FROM flights
-                    WHERE flight_identifier = %s AND flight_date = %s
-                """, (flight_identifier, flight_date))
+                    WHERE flight_identifier = %s
+                """, (flight_identifier))
                 
                 row = cur.fetchone()
                 if row:
@@ -202,14 +202,14 @@ class DatabaseManager:
                         max_weight = %s,
                         tail_number = %s,
                         updated_at = %s
-                    WHERE flight_identifier = %s AND flight_date = %s
+                    WHERE flight_identifier = %s
                 """, (
                     flight.flight_number, flight.origin, flight.destination,
                     flight.origin_name, flight.destination_name, flight.departure_at,
                     flight.arrival_at, flight.stops, flight.regular_available_seats,
                     flight.first_class_available_seats, flight.current_booked_weight,
                     flight.max_weight, flight.tail_number, flight.updated_at,
-                    flight.flight_identifier, flight.flight_date
+                    flight.flight_identifier
                 ))
                 
                 self.conn.commit()
@@ -267,8 +267,8 @@ class DatabaseManager:
             with self.conn.cursor() as cur:
                 cur.execute("""
                     DELETE FROM flights
-                    WHERE flight_identifier = %s AND flight_date = %s
-                """, (flight_identifier, flight_date))
+                    WHERE flight_identifier = %s
+                """, (flight_identifier))
                 
                 self.conn.commit()
                 deleted = cur.rowcount > 0

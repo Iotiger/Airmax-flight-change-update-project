@@ -280,10 +280,6 @@ class ChangeDetector:
         # Count weight alerts
         weight_alert_count = sum(1 for c in all_changes if c.change_type == 'weight_alert')
         
-        # Store all changes in database
-        for change in all_changes:
-            self.db_manager.insert_flight_change(change)
-        
         return {
             'total_changes': len(all_changes),
             'new_flights': new_flight_count,
