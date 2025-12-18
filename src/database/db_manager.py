@@ -118,7 +118,7 @@ class DatabaseManager:
                 cur.execute("""
                     SELECT * FROM flights
                     WHERE flight_identifier = %s
-                """, (flight_identifier))
+                """, (flight_identifier,))
                 
                 row = cur.fetchone()
                 if row:
@@ -268,7 +268,7 @@ class DatabaseManager:
                 cur.execute("""
                     DELETE FROM flights
                     WHERE flight_identifier = %s
-                """, (flight_identifier))
+                """, (flight_identifier,))
                 
                 self.conn.commit()
                 deleted = cur.rowcount > 0
