@@ -140,7 +140,7 @@ class SlackUploader:
         try:
             # Send file content in message (webhooks have limitations)
             # For small files, send content; for large files, send summary
-            max_chars = 3000  # Leave room for message formatting
+            max_chars = 300 # Leave room for message formatting
             
             if len(file_content) <= max_chars:
                 # Send entire file content as code block
