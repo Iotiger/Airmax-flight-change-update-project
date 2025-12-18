@@ -10,12 +10,7 @@ import config
 def setup_logger(name: str = "airmax_tracker") -> logging.Logger:
     """
     Set up and configure logger
-    
-    Args:
-        name: Logger name
-        
-    Returns:
-        Configured logger instance
+
     """
     logger = logging.getLogger(name)
     logger.setLevel(getattr(logging, config.LOG_LEVEL.upper(), logging.INFO))

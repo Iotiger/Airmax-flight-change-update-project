@@ -32,13 +32,7 @@ class ChangeDetector:
     ) -> List[FlightChange]:
         """
         Detect changes between new and existing flight
-        
-        Args:
-            new_flight: New flight data from API
-            existing_flight: Existing flight from database (None if new)
-            
-        Returns:
-            List of FlightChange objects
+
         """
         changes = []
         
@@ -127,12 +121,7 @@ class ChangeDetector:
         2. Get all flights from database
         3. Detect changes (identify by flight_identifier only)
         4. Update database
-        
-        Args:
-            all_api_flights: Dictionary mapping (origin, destination) to list of flights
-            
-        Returns:
-            Dictionary with change summary and changes by route
+
         """
         logger.info("=" * 80)
         logger.info("Step 1: Collecting all flights from all routes")

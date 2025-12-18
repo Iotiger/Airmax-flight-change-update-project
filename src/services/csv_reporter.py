@@ -34,13 +34,7 @@ class CSVReporter:
     ) -> str:
         """
         Generate CSV report for all changes
-        
-        Args:
-            all_changes: List of all FlightChange objects
-            summary: Summary statistics dictionary
-            
-        Returns:
-            Path to generated CSV file
+
         """
         # Generate filename with timestamp
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")

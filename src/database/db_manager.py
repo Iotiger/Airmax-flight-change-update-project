@@ -104,13 +104,6 @@ class DatabaseManager:
     ) -> Optional[Flight]:
         """
         Get flight by identifier and date
-        
-        Args:
-            flight_identifier: Flight identifier
-            flight_date: Flight date
-            
-        Returns:
-            Flight object or None if not found
         """
         try:
             with self.conn.cursor(cursor_factory=RealDictCursor) as cur:
@@ -130,12 +123,6 @@ class DatabaseManager:
     def insert_flight(self, flight: Flight) -> Optional[int]:
         """
         Insert new flight into database
-        
-        Args:
-            flight: Flight object
-            
-        Returns:
-            Inserted flight ID or None if error
         """
         try:
             with self.conn.cursor() as cur:
@@ -175,12 +162,7 @@ class DatabaseManager:
     def update_flight(self, flight: Flight) -> bool:
         """
         Update existing flight
-        
-        Args:
-            flight: Flight object with updated data
-            
-        Returns:
-            True if successful, False otherwise
+
         """
         try:
             with self.conn.cursor() as cur:
@@ -222,13 +204,7 @@ class DatabaseManager:
     def delete_flight(self, flight_identifier: str, flight_date: datetime) -> bool:
         """
         Delete flight from database
-        
-        Args:
-            flight_identifier: Flight identifier
-            flight_date: Flight date
-            
-        Returns:
-            True if successful, False otherwise
+
         """
         try:
             with self.conn.cursor() as cur:

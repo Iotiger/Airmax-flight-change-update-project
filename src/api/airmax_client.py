@@ -42,18 +42,6 @@ class AirmaxClient:
     ) -> Optional[Dict]:
         """
         Get one-way flights for date range
-        
-        Args:
-            origin: Origin airport code
-            destination: Destination airport code
-            depart_date_start: Start date (YYYY-M-D format)
-            depart_date_end: End date (YYYY-M-D format)
-            adult_count: Number of adults
-            infant_count: Number of infants
-            is_depart_first_class: First class flag
-            
-        Returns:
-            API response dictionary or None if error
         """
         payload = {
             "DepartDateStart": depart_date_start,
@@ -90,14 +78,6 @@ class AirmaxClient:
     ) -> Optional[Dict]:
         """
         Get flights for the next N days
-        
-        Args:
-            origin: Origin airport code
-            destination: Destination airport code
-            days_ahead: Number of days ahead to search
-            
-        Returns:
-            API response dictionary or None if error
         """
         days_ahead = days_ahead or config.DAYS_AHEAD
         today = datetime.now()
@@ -105,7 +85,8 @@ class AirmaxClient:
         start_date = f"{today.year}-{today.month}-{today.day}"
         end_date_obj = today + timedelta(days=days_ahead)
         end_date = f"{end_date_obj.year}-{end_date_obj.month}-{end_date_obj.day}"
-        
+        logger.debug(f"Getting flights for {origin} -> {destination} from {start_date} to {end_date}")
+
         return self.get_one_way_flights(
             origin=origin,
             destination=destination,

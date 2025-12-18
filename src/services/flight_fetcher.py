@@ -28,13 +28,7 @@ class FlightFetcher:
     ) -> List[Flight]:
         """
         Fetch flights for a specific route
-        
-        Args:
-            origin: Origin airport code
-            destination: Destination airport code
-            
-        Returns:
-            List of Flight objects
+
         """
         logger.info(f"Fetching flights for route: {origin} -> {destination}")
         
