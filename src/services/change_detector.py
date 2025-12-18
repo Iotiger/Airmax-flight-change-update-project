@@ -154,22 +154,25 @@ class ChangeDetector:
         else:
             existing_flights_dict = {}
         
-        # Process each new flight
+        # First phase: Detect all changes (without updating database)
         new_flight_identifiers = []
+        flights_to_insert = []
+        flights_to_update = []
+        
         for new_flight in new_flights:
             new_flight_identifiers.append(new_flight.flight_identifier)
             # Use only flight_identifier as key
             existing_flight = existing_flights_dict.get(new_flight.flight_identifier)
             
             if existing_flight is None:
-                # First time seeing this flight - insert it
-                flight_id = self.db_manager.insert_flight(new_flight)
-                if flight_id:
+                # First time seeing this flight - will insert it
+                changes = self.detect_changes(new_flight, None)
+                all_changes.extend(changes)
+                flights_to_insert.append(new_flight)
+                if changes:
                     new_flight_count += 1
-                    changes = self.detect_changes(new_flight, None)
-                    all_changes.extend(changes)
             else:
-                # Flight exists - check for changes and always update to keep all data current
+                # Flight exists - check for changes
                 changes = self.detect_changes(new_flight, existing_flight)
                 
                 # Separate field changes from weight alerts
@@ -179,19 +182,18 @@ class ChangeDetector:
                     if c.change_type != 'weight_alert'
                 ]
                 
-                # Always update flight in database to keep all fields current
-                # (including non-tracked fields like seats, weight, arrival time, etc.)
-                if self.db_manager.update_flight(new_flight):
+                # Add detected changes to list (including weight alerts for logging)
+                if changes:
+                    all_changes.extend(changes)
+                    # Will update flight in database
+                    flights_to_update.append(new_flight)
                     # Only count as "updated" if there were actual field changes
                     # (not just weight alerts)
                     if field_changes:
                         updated_flight_count += 1
-                
-                # Add detected changes to list (including weight alerts for logging)
-                if changes:
-                    all_changes.extend(changes)
         
-        # Detect cancelled flights (identify by flight_identifier only)
+        # Detect cancelled flights (identify by flight_identifier only) - First phase
+        flights_to_delete = []
         if existing_flights_dict:
             # Get all existing flight identifiers for this route
             existing_identifiers = set(existing_flights_dict.keys())
@@ -200,7 +202,7 @@ class ChangeDetector:
             # Find cancelled flights (exist in DB but not in new API response)
             cancelled_identifiers = existing_identifiers - new_identifiers
             
-            # Process each cancelled flight
+            # Process each cancelled flight (detect changes, will delete later)
             for cancelled_id in cancelled_identifiers:
                 cancelled_flight = existing_flights_dict[cancelled_id]
                 change = FlightChange(
@@ -213,6 +215,7 @@ class ChangeDetector:
                 )
                 all_changes.append(change)
                 cancelled_flight_count += 1
+                flights_to_delete.append((cancelled_id, cancelled_flight))
                 
                 logger.error(
                     f"FLIGHT CANCELLED - "
@@ -223,9 +226,22 @@ class ChangeDetector:
                     f"Departure: {cancelled_flight.departure_at}, "
                     f"Tail: {cancelled_flight.tail_number}"
                 )
-                
-                # Delete cancelled flight from database (by flight_identifier only)
-                self.db_manager.delete_flight(cancelled_id, cancelled_flight.flight_date)
+        
+        # Second phase: Update database after detecting all changes
+        # Insert new flights
+        for flight in flights_to_insert:
+            flight_id = self.db_manager.insert_flight(flight)
+            if flight_id:
+                logger.debug(f"Inserted new flight: {flight.flight_identifier}")
+        
+        # Update existing flights
+        for flight in flights_to_update:
+            if self.db_manager.update_flight(flight):
+                logger.debug(f"Updated flight: {flight.flight_identifier}")
+        
+        # Delete cancelled flights from database (by flight_identifier only)
+        for cancelled_id, cancelled_flight in flights_to_delete:
+            self.db_manager.delete_flight(cancelled_id, cancelled_flight.flight_date)
         
         # Count weight alerts
         weight_alert_count = sum(1 for c in all_changes if c.change_type == 'weight_alert')
