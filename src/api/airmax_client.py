@@ -85,7 +85,7 @@ class AirmaxClient:
         start_date = f"{today.year}-{today.month}-{today.day}"
         end_date_obj = today + timedelta(days=days_ahead)
         end_date = f"{end_date_obj.year}-{end_date_obj.month}-{end_date_obj.day}"
-        logger.debug(f"Getting flights for {origin} -> {destination} from {start_date} to {end_date}")
+        logger.info(f"Getting flights for {origin} -> {destination} from {start_date} to {end_date}")
 
         return self.get_one_way_flights(
             origin=origin,
