@@ -19,7 +19,7 @@ AIRMAX_API_KEY = os.getenv(
 DB_HOST = os.getenv("DB_HOST", "localhost")
 DB_PORT = os.getenv("DB_PORT", "5432")
 DB_NAME = os.getenv("DB_NAME", "airmax_flights")
-DB_USER = os.getenv("DB_USER", "fred")
+DB_USER = os.getenv("DB_USER", "fred")  
 DB_PASSWORD = os.getenv("DB_PASSWORD", "1qaz@WSX#EDC!")
 
 # Scheduler Configuration
@@ -74,4 +74,20 @@ _DEFAULT_SLACK_WEBHOOK = (
 )
 SLACK_WEBHOOK_URL = os.getenv("SLACK_WEBHOOK_URL", _DEFAULT_SLACK_WEBHOOK)
 SLACK_ENABLED = os.getenv("SLACK_ENABLED", "true").lower() == "true"
+
+# Google Drive Configuration
+GOOGLE_DRIVE_ENABLED = (
+    os.getenv("GOOGLE_DRIVE_ENABLED", "true").lower() == "true"
+)
+GOOGLE_DRIVE_CREDENTIALS = os.getenv(
+    "GOOGLE_DRIVE_CREDENTIALS",
+    "credentials.json"
+)
+GOOGLE_DRIVE_FOLDER_ID = os.getenv(
+    "GOOGLE_DRIVE_FOLDER_ID",
+    "1yBEXRpax_BqzGzaTDcyRwpQGp-hKXDD7"
+)
+GOOGLE_DRIVE_SHARE_PUBLIC = (
+    os.getenv("GOOGLE_DRIVE_SHARE_PUBLIC", "true").lower() == "true"
+)
 

@@ -13,6 +13,9 @@ A Python application that monitors Airmax API for flight information changes and
   - New flights
   - Cancelled flights
 - **PostgreSQL Storage**: Stores all flight data and change history in PostgreSQL
+- **CSV Reports**: Generates detailed CSV reports for each tracking cycle with detected changes
+- **Google Drive Integration**: Automatically uploads CSV reports to Google Drive folder
+- **Slack Notifications**: Sends change summaries to Slack with Google Drive download links
 - **Comprehensive Logging**: Detailed logging to both console and file
 
 ## Project Structure
@@ -31,7 +34,10 @@ new_product/
     │   └── db_manager.py         # Database operations
     ├── services/
     │   ├── flight_fetcher.py     # Flight fetching service
-    │   └── change_detector.py   # Change detection logic
+    │   ├── change_detector.py   # Change detection logic
+    │   ├── csv_reporter.py      # CSV report generation
+    │   ├── slack_uploader.py    # Slack integration
+    │   └── google_drive_uploader.py  # Google Drive integration
     ├── scheduler/
     │   └── flight_scheduler.py  # Scheduling logic
     └── utils/
@@ -56,6 +62,25 @@ new_product/
 
 3. **Configure API endpoint (if needed):**
    - Update `AIRMAX_API_URL` in `config.py` or set `AIRMAX_API_URL` environment variable
+
+4. **Set up Google Drive (optional but recommended):**
+   - Go to [Google Cloud Console](https://console.cloud.google.com/)
+   - Create a new project or select existing
+   - Enable Google Drive API:
+     - Navigate to "APIs & Services" → "Enable APIs and Services"
+     - Search for "Google Drive API" and enable it
+   - Create OAuth 2.0 credentials:
+     - Go to "APIs & Services" → "Credentials"
+     - Click "Create Credentials" → "OAuth client ID"
+     - Choose "Desktop app" as application type
+     - Download the JSON file and save it as `credentials.json` in the project root
+   - On first run, the application will open a browser for authentication
+   - A `token.pickle` file will be created for future runs
+   - The folder ID is already configured: `1yBEXRpax_BqzGzaTDcyRwpQGp-hKXDD7`
+
+5. **Set up Slack (optional):**
+   - The Slack webhook URL is already configured in `config.py`
+   - To disable Slack notifications, set `SLACK_ENABLED=false` in environment variables
 
 ## Usage
 
@@ -137,6 +162,44 @@ Logs are written to:
 
 Log format: `YYYY-MM-DD HH:MM:SS - logger_name - LEVEL - message`
 
+## CSV Reports
+
+When changes are detected, the application automatically:
+1. Generates a CSV report with all detected changes
+2. Saves the report to the `reports/` directory
+3. Uploads the report to Google Drive (if enabled)
+4. Sends a Slack notification with summary and download link
+
+CSV reports include:
+- Change type (new_flight, field_change, cancelled, weight_alert)
+- Flight details (identifier, number, date, route)
+- Field changes (old value → new value)
+- Weight information (max weight, booked weight, available weight)
+- Summary statistics
+
+## Google Drive Integration
+
+The application automatically uploads CSV reports to your Google Drive folder:
+- **Folder ID**: `1yBEXRpax_BqzGzaTDcyRwpQGp-hKXDD7`
+- Files are made publicly accessible for easy sharing
+- Download links are included in Slack notifications
+
+To configure:
+- Place `credentials.json` in the project root (see Installation step 4)
+- The folder ID is pre-configured in `config.py`
+- To disable, set `GOOGLE_DRIVE_ENABLED=false` in environment variables
+
+## Slack Integration
+
+Slack notifications include:
+- Summary of detected changes
+- File name and location
+- Direct download link to Google Drive
+
+To configure:
+- Webhook URL is pre-configured in `config.py`
+- To disable, set `SLACK_ENABLED=false` in environment variables
+
 ## Environment Variables
 
 You can override configuration using environment variables:
@@ -150,6 +213,16 @@ export DB_PASSWORD=your_password
 export AIRMAX_API_URL=https://testapi.makerssuite.com/api/FlightSearch/GetOneWayFlightsForDateRange
 export LOG_LEVEL=INFO
 export LOG_FILE=airmax_tracker.log
+
+# Google Drive (optional)
+export GOOGLE_DRIVE_ENABLED=true
+export GOOGLE_DRIVE_CREDENTIALS=credentials.json
+export GOOGLE_DRIVE_FOLDER_ID=1yBEXRpax_BqzGzaTDcyRwpQGp-hKXDD7
+export GOOGLE_DRIVE_SHARE_PUBLIC=true
+
+# Slack (optional)
+export SLACK_ENABLED=true
+export SLACK_WEBHOOK_URL=your_webhook_url
 ```
 
 ## Notes

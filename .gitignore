@@ -41,6 +41,10 @@ airmax_tracker.log
 .env
 .env.local
 
+# Google Drive credentials
+credentials.json
+token.pickle
+
 # Database
 *.db
 *.sqlite

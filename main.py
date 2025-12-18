@@ -8,6 +8,7 @@ from src.services.flight_fetcher import FlightFetcher
 from src.services.change_detector import ChangeDetector
 from src.services.csv_reporter import CSVReporter
 from src.services.slack_uploader import SlackUploader
+from src.services.google_drive_uploader import GoogleDriveUploader
 from src.scheduler.flight_scheduler import FlightScheduler
 from src.utils.logger import setup_logger
 import config
@@ -24,7 +25,18 @@ class FlightTracker:
         self.flight_fetcher = FlightFetcher(self.api_client)
         self.change_detector = ChangeDetector(self.db_manager)
         self.csv_reporter = CSVReporter(db_manager=self.db_manager)
-        self.slack_uploader = SlackUploader() if config.SLACK_ENABLED else None
+        self.slack_uploader = (
+            SlackUploader() if config.SLACK_ENABLED else None
+        )
+        # Initialize Google Drive uploader if enabled
+        self.google_drive_uploader = None
+        if config.GOOGLE_DRIVE_ENABLED:
+            try:
+                self.google_drive_uploader = GoogleDriveUploader()
+            except Exception as e:
+                logger.warning(
+                    f"Google Drive uploader not available: {e}"
+                )
     
     def run_tracking_cycle(self):
         """Run a single cycle of flight tracking"""
@@ -77,15 +89,41 @@ class FlightTracker:
                 )
                 logger.info(f"CSV report saved: {csv_file}")
                 
-                # Upload to Slack if enabled
+                # Upload to Google Drive if enabled
+                google_drive_link = None
+                if self.google_drive_uploader:
+                    try:
+                        drive_result = self.google_drive_uploader.upload_file(
+                            csv_file,
+                            folder_id=config.GOOGLE_DRIVE_FOLDER_ID,
+                            share_with_anyone=config.GOOGLE_DRIVE_SHARE_PUBLIC
+                        )
+                        if drive_result:
+                            google_drive_link = (
+                                drive_result.get('web_view_link')
+                            )
+                            logger.info(
+                                f"CSV uploaded to Google Drive: "
+                                f"{drive_result['file_id']}"
+                            )
+                    except Exception as e:
+                        logger.error(
+                            f"Failed to upload CSV to Google Drive: "
+                            f"{str(e)}"
+                        )
+                
+                # Upload to Slack if enabled (with Google Drive link)
                 if self.slack_uploader:
                     try:
                         self.slack_uploader.upload_csv_file(
                             csv_file,
-                            total_summary
+                            total_summary,
+                            google_drive_link
                         )
                     except Exception as e:
-                        logger.error(f"Failed to upload CSV to Slack: {str(e)}")
+                        logger.error(
+                            f"Failed to upload CSV to Slack: {str(e)}"
+                        )
             except Exception as e:
                 logger.error(f"Failed to generate CSV report: {str(e)}")
         else:

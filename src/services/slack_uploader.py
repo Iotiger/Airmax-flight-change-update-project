@@ -20,13 +20,19 @@ class SlackUploader:
         """
         self.webhook_url = webhook_url or config.SLACK_WEBHOOK_URL
     
-    def upload_csv_file(self, csv_file_path: str, summary: dict = None) -> bool:
+    def upload_csv_file(
+        self,
+        csv_file_path: str,
+        summary: dict = None,
+        google_drive_link: str = None
+    ) -> bool:
         """
         Upload CSV file to Slack channel
         
         Args:
             csv_file_path: Path to CSV file
             summary: Summary statistics dictionary
+            google_drive_link: Optional Google Drive download link
             
         Returns:
             True if successful, False otherwise
@@ -46,7 +52,11 @@ class SlackUploader:
                 csv_content = f.read()
             
             # Prepare message
-            message = self._prepare_message(file_path.name, summary)
+            message = self._prepare_message(
+                file_path.name,
+                summary,
+                google_drive_link
+            )
             
             # Send file using Slack webhook with file upload
             # Note: Webhooks have limitations, so we'll send the content as text
@@ -68,20 +78,50 @@ class SlackUploader:
             logger.error(f"Error uploading CSV to Slack: {str(e)}")
             return False
     
-    def _prepare_message(self, filename: str, summary: dict = None) -> str:
+    def _prepare_message(
+        self,
+        filename: str,
+        summary: dict = None,
+        google_drive_link: str = None
+    ) -> str:
         """Prepare Slack message with summary"""
         message = "*Flight Changes Report Generated*\n"
         message += f"File: `{filename}`\n\n"
         
         if summary:
             message += "*Summary:*\n"
-            message += f"• Routes Processed: {summary.get('routes_processed', 0)}\n"
-            message += f"• Total Flights: {summary.get('total_flights_fetched', 0)}\n"
-            message += f"• New Flights: {summary.get('total_new_flights', 0)}\n"
-            message += f"• Updated Flights: {summary.get('total_updated_flights', 0)}\n"
-            message += f"• Cancelled Flights: {summary.get('total_cancelled_flights', 0)}\n"
-            message += f"• Weight Alerts: {summary.get('total_weight_alerts', 0)}\n"
-            message += f"• Total Changes: {summary.get('total_changes', 0)}\n"
+            message += (
+                f"• Routes Processed: "
+                f"{summary.get('routes_processed', 0)}\n"
+            )
+            message += (
+                f"• Total Flights: "
+                f"{summary.get('total_flights_fetched', 0)}\n"
+            )
+            message += (
+                f"• New Flights: "
+                f"{summary.get('total_new_flights', 0)}\n"
+            )
+            message += (
+                f"• Updated Flights: "
+                f"{summary.get('total_updated_flights', 0)}\n"
+            )
+            message += (
+                f"• Cancelled Flights: "
+                f"{summary.get('total_cancelled_flights', 0)}\n"
+            )
+            message += (
+                f"• Weight Alerts: "
+                f"{summary.get('total_weight_alerts', 0)}\n"
+            )
+            message += (
+                f"• Total Changes: "
+                f"{summary.get('total_changes', 0)}\n"
+            )
+        
+        # Add Google Drive download link if provided
+        if google_drive_link:
+            message += f"\n*Download CSV:* {google_drive_link}\n"
         
         return message
     
