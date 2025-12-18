@@ -3,11 +3,10 @@ Database manager for PostgreSQL operations
 """
 import psycopg2
 from psycopg2.extras import RealDictCursor
-from psycopg2 import sql
 from datetime import datetime
-from typing import List, Optional, Dict
+from typing import List, Optional
 import config
-from src.database.models import Flight, FlightChange
+from src.database.models import Flight
 from src.utils.logger import setup_logger
 
 logger = setup_logger(__name__)
@@ -219,38 +218,6 @@ class DatabaseManager:
             logger.error(f"Failed to update flight: {str(e)}")
             self.conn.rollback()
             return False
-    
-    def insert_flight_change(self, change: FlightChange) -> Optional[int]:
-        """
-        Insert flight change record
-        
-        Args:
-            change: FlightChange object
-            
-        Returns:
-            Inserted change ID or None if error
-        """
-        try:
-            with self.conn.cursor() as cur:
-                cur.execute("""
-                    INSERT INTO flight_changes (
-                        flight_identifier, change_type, field_name,
-                        old_value, new_value, flight_date, detected_at
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s)
-                    RETURNING id
-                """, (
-                    change.flight_identifier, change.change_type, change.field_name,
-                    change.old_value, change.new_value, change.flight_date, change.detected_at
-                ))
-                
-                change_id = cur.fetchone()[0]
-                self.conn.commit()
-                logger.debug(f"Inserted flight change {change_id}")
-                return change_id
-        except psycopg2.Error as e:
-            logger.error(f"Failed to insert flight change: {str(e)}")
-            self.conn.rollback()
-            return None
     
     def delete_flight(self, flight_identifier: str, flight_date: datetime) -> bool:
         """

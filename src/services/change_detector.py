@@ -115,143 +115,195 @@ class ChangeDetector:
         
         return changes
     
-    def process_flight_changes(
+    def process_all_flights(
         self,
-        new_flights: List[Flight],
-        route_origin: str,
-        route_destination: str
+        all_api_flights: Dict[tuple, List[Flight]]
     ) -> Dict[str, any]:
         """
-        Process all flight changes for a route
+        Process all flights from all routes together
+        
+        Steps:
+        1. Get all flights from all routes (API)
+        2. Get all flights from database
+        3. Detect changes (identify by flight_identifier only)
+        4. Update database
         
         Args:
-            new_flights: List of new flights from API
-            route_origin: Route origin
-            route_destination: Route destination
+            all_api_flights: Dictionary mapping (origin, destination) to list of flights
             
         Returns:
-            Dictionary with change summary
+            Dictionary with change summary and changes by route
         """
-        all_changes = []
+        logger.info("=" * 80)
+        logger.info("Step 1: Collecting all flights from all routes")
+        logger.info("=" * 80)
+        
+        # Step 1: Collect all flights from API (all routes)
+        all_api_flights_list = []
+        for flights in all_api_flights.values():
+            all_api_flights_list.extend(flights)
+        
+        logger.info(f"Total flights from API: {len(all_api_flights_list)}")
+        
+        if not all_api_flights_list:
+            logger.info("No flights found in API response")
+            return {
+                'total_changes': 0,
+                'new_flights': 0,
+                'updated_flights': 0,
+                'cancelled_flights': 0,
+                'weight_alerts': 0,
+                'changes_by_route': {}
+            }
+        
+        # Step 2: Get all flights from database
+        min_date = min(f.flight_date for f in all_api_flights_list)
+        max_date = max(f.flight_date for f in all_api_flights_list)
+        
+        logger.info("=" * 80)
+        logger.info(
+            f"Step 2: Getting all flights from database "
+            f"(date range: {min_date.date()} to {max_date.date()})"
+        )
+        logger.info("=" * 80)
+        
+        all_existing_flights = self.db_manager.get_all_flights_for_date_range(
+            min_date, max_date
+        )
+        
+        # Create dictionary of existing flights by flight_identifier only
+        # (origin and destination are changeable fields, not used for identification)
+        existing_flights_dict = {
+            f.flight_identifier: f
+            for f in all_existing_flights
+        }
+        
+        logger.info(f"Found {len(existing_flights_dict)} existing flights in database")
+        
+        # Step 3: Detect all changes (without updating database)
+        logger.info("=" * 80)
+        logger.info("Step 3: Detecting changes (identify by flight_identifier only)")
+        logger.info("=" * 80)
+        
+        all_changes_by_route = {}
+        flights_to_insert = []
+        flights_to_update = []
+        flights_to_delete = []
+        
         new_flight_count = 0
         updated_flight_count = 0
         cancelled_flight_count = 0
         weight_alert_count = 0
         
-        # Get existing flights for this route and date range
-        if new_flights:
-            min_date = min(f.flight_date for f in new_flights)
-            max_date = max(f.flight_date for f in new_flights)
-            existing_flights = self.db_manager.get_all_flights_for_date_range(min_date, max_date)
+        # Collect all new flight identifiers
+        new_flight_identifiers = set(f.flight_identifier for f in all_api_flights_list)
+        
+        # Process each flight from API
+        for api_flight in all_api_flights_list:
+            existing_flight = existing_flights_dict.get(api_flight.flight_identifier)
             
-            # Filter existing flights for this route
-            # Use only flight_identifier as key (not flight_date)
-            existing_flights_dict = {
-                f.flight_identifier: f
-                for f in existing_flights
-                if f.origin == route_origin and f.destination == route_destination
-            }
-        else:
-            existing_flights_dict = {}
-        
-        # First phase: Detect all changes (without updating database)
-        new_flight_identifiers = []
-        flights_to_insert = []
-        flights_to_update = []
-        
-        for new_flight in new_flights:
-            new_flight_identifiers.append(new_flight.flight_identifier)
-            # Use only flight_identifier as key
-            existing_flight = existing_flights_dict.get(new_flight.flight_identifier)
+            # Get route for this flight (for organizing changes by route)
+            route_key = (api_flight.origin, api_flight.destination)
+            if route_key not in all_changes_by_route:
+                all_changes_by_route[route_key] = []
             
             if existing_flight is None:
-                # First time seeing this flight - will insert it
-                changes = self.detect_changes(new_flight, None)
-                all_changes.extend(changes)
-                flights_to_insert.append(new_flight)
+                # New flight
+                changes = self.detect_changes(api_flight, None)
+                all_changes_by_route[route_key].extend(changes)
+                flights_to_insert.append(api_flight)
                 if changes:
                     new_flight_count += 1
             else:
-                # Flight exists - check for changes
-                changes = self.detect_changes(new_flight, existing_flight)
+                # Existing flight - check for changes
+                changes = self.detect_changes(api_flight, existing_flight)
                 
-                # Separate field changes from weight alerts
-                # Weight alerts should be logged but not count as "updated flights"
-                field_changes = [
-                    c for c in changes
-                    if c.change_type != 'weight_alert'
-                ]
-                
-                # Add detected changes to list (including weight alerts for logging)
                 if changes:
-                    all_changes.extend(changes)
-                    # Will update flight in database
-                    flights_to_update.append(new_flight)
-                    # Only count as "updated" if there were actual field changes
-                    # (not just weight alerts)
+                    all_changes_by_route[route_key].extend(changes)
+                    
+                    # Count field changes (not weight alerts)
+                    field_changes = [
+                        c for c in changes
+                        if c.change_type != 'weight_alert'
+                    ]
                     if field_changes:
                         updated_flight_count += 1
-        
-        # Detect cancelled flights (identify by flight_identifier only) - First phase
-        flights_to_delete = []
-        if existing_flights_dict:
-            # Get all existing flight identifiers for this route
-            existing_identifiers = set(existing_flights_dict.keys())
-            new_identifiers = set(new_flight_identifiers)
-            
-            # Find cancelled flights (exist in DB but not in new API response)
-            cancelled_identifiers = existing_identifiers - new_identifiers
-            
-            # Process each cancelled flight (detect changes, will delete later)
-            for cancelled_id in cancelled_identifiers:
-                cancelled_flight = existing_flights_dict[cancelled_id]
-                change = FlightChange(
-                    flight_identifier=cancelled_id,
-                    change_type='cancelled',
-                    field_name='status',
-                    old_value='active',
-                    new_value='cancelled',
-                    flight_date=cancelled_flight.flight_date
-                )
-                all_changes.append(change)
-                cancelled_flight_count += 1
-                flights_to_delete.append((cancelled_id, cancelled_flight))
+                    
+                    # Count weight alerts
+                    weight_alerts = [
+                        c for c in changes
+                        if c.change_type == 'weight_alert'
+                    ]
+                    if weight_alerts:
+                        weight_alert_count += len(weight_alerts)
                 
-                logger.error(
-                    f"FLIGHT CANCELLED - "
-                    f"ID: {cancelled_id}, "
-                    f"Flight: {cancelled_flight.flight_number}, "
-                    f"Route: {cancelled_flight.origin} -> {cancelled_flight.destination}, "
-                    f"Date: {cancelled_flight.flight_date.strftime('%Y-%m-%d')}, "
-                    f"Departure: {cancelled_flight.departure_at}, "
-                    f"Tail: {cancelled_flight.tail_number}"
-                )
+                # Always update flight to keep data current
+                # (including non-tracked fields like seats, weight, arrival time, etc.)
+                flights_to_update.append(api_flight)
         
-        # Second phase: Update database after detecting all changes
+        # Detect cancelled flights (exist in DB but not in API)
+        existing_identifiers = set(existing_flights_dict.keys())
+        cancelled_identifiers = existing_identifiers - new_flight_identifiers
+        
+        logger.info(f"Found {len(cancelled_identifiers)} cancelled flights")
+        
+        for cancelled_id in cancelled_identifiers:
+            cancelled_flight = existing_flights_dict[cancelled_id]
+            route_key = (cancelled_flight.origin, cancelled_flight.destination)
+            
+            if route_key not in all_changes_by_route:
+                all_changes_by_route[route_key] = []
+            
+            change = FlightChange(
+                flight_identifier=cancelled_id,
+                change_type='cancelled',
+                field_name='status',
+                old_value='active',
+                new_value='cancelled',
+                flight_date=cancelled_flight.flight_date
+            )
+            all_changes_by_route[route_key].append(change)
+            flights_to_delete.append((cancelled_id, cancelled_flight))
+            cancelled_flight_count += 1
+            
+            logger.error(
+                f"FLIGHT CANCELLED - "
+                f"ID: {cancelled_id}, "
+                f"Flight: {cancelled_flight.flight_number}, "
+                f"Route: {cancelled_flight.origin} -> {cancelled_flight.destination}, "
+                f"Date: {cancelled_flight.flight_date.strftime('%Y-%m-%d')}, "
+                f"Departure: {cancelled_flight.departure_at}, "
+                f"Tail: {cancelled_flight.tail_number}"
+            )
+        
+        # Step 4: Update database after detecting all changes
+        logger.info("=" * 80)
+        logger.info("Step 4: Updating database")
+        logger.info(f"  Inserting {len(flights_to_insert)} new flights")
+        logger.info(f"  Updating {len(flights_to_update)} existing flights")
+        logger.info(f"  Deleting {len(flights_to_delete)} cancelled flights")
+        logger.info("=" * 80)
+        
         # Insert new flights
         for flight in flights_to_insert:
-            flight_id = self.db_manager.insert_flight(flight)
-            if flight_id:
-                logger.debug(f"Inserted new flight: {flight.flight_identifier}")
+            self.db_manager.insert_flight(flight)
         
         # Update existing flights
         for flight in flights_to_update:
-            if self.db_manager.update_flight(flight):
-                logger.debug(f"Updated flight: {flight.flight_identifier}")
+            self.db_manager.update_flight(flight)
         
-        # Delete cancelled flights from database (by flight_identifier only)
+        # Delete cancelled flights
         for cancelled_id, cancelled_flight in flights_to_delete:
             self.db_manager.delete_flight(cancelled_id, cancelled_flight.flight_date)
         
-        # Count weight alerts
-        weight_alert_count = sum(1 for c in all_changes if c.change_type == 'weight_alert')
+        total_changes = sum(len(changes) for changes in all_changes_by_route.values())
         
         return {
-            'total_changes': len(all_changes),
+            'total_changes': total_changes,
             'new_flights': new_flight_count,
             'updated_flights': updated_flight_count,
             'cancelled_flights': cancelled_flight_count,
             'weight_alerts': weight_alert_count,
-            'changes': all_changes
+            'changes_by_route': all_changes_by_route
         }
 

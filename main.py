@@ -32,67 +32,43 @@ class FlightTracker:
         logger.info("Starting flight tracking cycle")
         logger.info("=" * 80)
         
-        total_summary = {
-            'routes_processed': 0,
-            'total_flights_fetched': 0,
-            'total_new_flights': 0,
-            'total_updated_flights': 0,
-            'total_cancelled_flights': 0,
-            'total_weight_alerts': 0,
-            'total_changes': 0
-        }
-        
-        # Store all changes by route for CSV reporting
-        all_changes_by_route = {}
-        
         # Fetch flights for all routes
+        logger.info("Fetching flights for all routes...")
         all_flights = self.flight_fetcher.fetch_all_routes()
         
-        # Process each route
-        for (origin, destination), flights in all_flights.items():
-            total_summary['routes_processed'] += 1
-            total_summary['total_flights_fetched'] += len(flights)
-            
-            logger.info(f"\nProcessing route: {origin} -> {destination}")
-            logger.info(f"Found {len(flights)} flights")
-            
-            # Detect and process changes
-            change_summary = self.change_detector.process_flight_changes(
-                flights,
-                origin,
-                destination
-            )
-            
-            # Update totals
-            total_summary['total_new_flights'] += change_summary['new_flights']
-            total_summary['total_updated_flights'] += change_summary['updated_flights']
-            total_summary['total_cancelled_flights'] += change_summary['cancelled_flights']
-            total_summary['total_weight_alerts'] += change_summary['weight_alerts']
-            total_summary['total_changes'] += change_summary['total_changes']
-            
-            # Store changes by route for CSV reporting
-            if change_summary['changes']:
-                all_changes_by_route[(origin, destination)] = change_summary['changes']
-            
-            # Print route summary
-            if change_summary['total_changes'] > 0:
+        total_flights_fetched = sum(len(flights) for flights in all_flights.values())
+        logger.info(f"Fetched {total_flights_fetched} total flights from {len(all_flights)} routes")
+        
+        # Process all flights together (not route by route)
+        change_summary = self.change_detector.process_all_flights(all_flights)
+        
+        all_changes_by_route = change_summary['changes_by_route']
+        
+        # Print route summaries
+        logger.info("\n" + "=" * 80)
+        logger.info("CHANGE SUMMARY BY ROUTE")
+        logger.info("=" * 80)
+        
+        for (origin, destination), route_changes in sorted(all_changes_by_route.items()):
+            if route_changes:
                 logger.info("")
                 logger.info(f"  {'='*76}")
                 logger.info(f"  ROUTE: {origin} -> {destination}")
                 logger.info(f"  {'='*76}")
-                logger.info(f"    Summary:")
-                logger.info(f"      - New flights: {change_summary['new_flights']}")
-                logger.info(f"      - Updated flights: {change_summary['updated_flights']}")
-                logger.info(f"      - Cancelled flights: {change_summary['cancelled_flights']}")
-                logger.info(f"      - Weight alerts: {change_summary['weight_alerts']}")
-                logger.info(f"      - Total changes: {change_summary['total_changes']}")
-                logger.info("")
                 
-                # Group changes by type for better readability
-                new_flights = [c for c in change_summary['changes'] if c.change_type == 'new_flight']
-                field_changes = [c for c in change_summary['changes'] if c.change_type == 'field_change']
-                weight_alerts = [c for c in change_summary['changes'] if c.change_type == 'weight_alert']
-                cancelled = [c for c in change_summary['changes'] if c.change_type == 'cancelled']
+                # Count changes by type
+                new_flights = [c for c in route_changes if c.change_type == 'new_flight']
+                field_changes = [c for c in route_changes if c.change_type == 'field_change']
+                weight_alerts = [c for c in route_changes if c.change_type == 'weight_alert']
+                cancelled = [c for c in route_changes if c.change_type == 'cancelled']
+                
+                logger.info(f"    Summary:")
+                logger.info(f"      - New flights: {len(new_flights)}")
+                logger.info(f"      - Field changes: {len(field_changes)}")
+                logger.info(f"      - Weight alerts: {len(weight_alerts)}")
+                logger.info(f"      - Cancelled flights: {len(cancelled)}")
+                logger.info(f"      - Total changes: {len(route_changes)}")
+                logger.info("")
                 
                 # Print detailed changes by category
                 if new_flights:
@@ -126,8 +102,17 @@ class FlightTracker:
                         logger.info(f"        Date: {change.flight_date.strftime('%Y-%m-%d %H:%M:%S')}")
                 
                 logger.info(f"  {'='*76}")
-            else:
-                logger.info(f"  No changes detected for {origin} -> {destination}")
+        
+        # Build total summary
+        total_summary = {
+            'routes_processed': len(all_flights),
+            'total_flights_fetched': total_flights_fetched,
+            'total_new_flights': change_summary['new_flights'],
+            'total_updated_flights': change_summary['updated_flights'],
+            'total_cancelled_flights': change_summary['cancelled_flights'],
+            'total_weight_alerts': change_summary['weight_alerts'],
+            'total_changes': change_summary['total_changes']
+        }
         
         # Print overall summary
         logger.info("\n" + "=" * 80)
