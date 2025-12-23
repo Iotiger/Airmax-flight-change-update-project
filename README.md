@@ -4,12 +4,12 @@ A Python application that monitors Airmax API for flight information changes and
 
 ## Features
 
-- **Automated Flight Monitoring**: Fetches flight data from Airmax API every 60 minutes between 6am-10pm (UTC-4)
+- **Automated Flight Monitoring**: Fetches flight data from Airmax API twice daily at 12pm and 6pm (GMT-5)
 - **22 Route Tracking**: Monitors 22 different flight routes (11 outbound, 11 return)
 - **14-Day Lookahead**: Tracks flights for the next 14 days
 - **Change Detection**: Automatically detects and logs:
   - Field changes (Origin, Destination, Flight Number, Departure Time, Tail Number)
-  - Weight alerts (when BookedWeight is within 185 lbs of MaxWeight)
+  - Weight alerts (when BookedWeight is within 150 lbs of MaxWeight)
   - New flights
   - Cancelled flights
 - **PostgreSQL Storage**: Stores all flight data and change history in PostgreSQL
@@ -92,7 +92,7 @@ python main.py
 
 This will:
 - Start the scheduler
-- Run flight tracking every 60 minutes between 6am-10pm (UTC-4)
+- Run flight tracking twice daily at 12pm and 6pm (GMT-5)
 - Continue running until interrupted (Ctrl+C)
 
 ### Run Once (Testing)
@@ -110,10 +110,10 @@ This will:
 
 Edit `config.py` to customize:
 
-- **Schedule**: `SCHEDULE_START_HOUR`, `SCHEDULE_END_HOUR`, `SCHEDULE_INTERVAL_MINUTES`
-- **Time Zone**: `TIMEZONE` (default: "America/New_York" for UTC-4)
+- **Schedule**: `SCHEDULE_TIMES` (default: ["12:00", "18:00"] for 12pm and 6pm)
+- **Time Zone**: `TIMEZONE` (default: "America/New_York" - UTC-5 in winter/EST, UTC-4 in summer/EDT)
 - **Days Ahead**: `DAYS_AHEAD` (default: 14)
-- **Weight Threshold**: `WEIGHT_THRESHOLD` (default: 185)
+- **Weight Threshold**: `WEIGHT_THRESHOLD` (default: 150)
 - **Routes**: `ROUTES` list contains all 22 routes to track
 - **Logging**: `LOG_LEVEL`, `LOG_FILE`
 
@@ -150,7 +150,7 @@ The application monitors 22 routes:
 The system detects and logs:
 
 1. **Field Changes**: Origin, Destination, Flight Number, Departure Time, Tail Number
-2. **Weight Alerts**: When `(MaxWeight - BookedWeight) < 185`
+2. **Weight Alerts**: When `(MaxWeight - BookedWeight) < 150`
 3. **New Flights**: Flights that appear for the first time
 4. **Cancelled Flights**: Flights that existed previously but no longer appear in API response
 
@@ -231,5 +231,5 @@ export SLACK_WEBHOOK_URL=your_webhook_url
 - First-time flights are automatically inserted into the database
 - Subsequent calls compare against existing data to detect changes
 - All changes are logged to both console and database
-- The scheduler automatically skips runs outside the 6am-10pm window
+- The scheduler runs at specific times (12pm and 6pm GMT-5) to generate reports for the audit workflow
 
